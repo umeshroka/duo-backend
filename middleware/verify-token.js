@@ -9,7 +9,7 @@ function verifyToken(req, res, next) {
     
     next();
   } catch (err) {
-    res.status(401).json({ err: 'Invalid token.' });
+    res.status(401).json({ error: 'Invalid token.' });
   }
 }
 
