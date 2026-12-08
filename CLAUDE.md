@@ -42,7 +42,8 @@ Both services deploy to Railway from this repo. One Supabase Postgres database (
 - Dev server: `npm run dev` (nodemon, port 3000)
 - Production: `npm start`
 - Prisma: `npx prisma generate`, `npx prisma migrate dev --name <name>`, `npx prisma studio`
-- No tests yet. The Python services will use `pytest`; add the commands here when they exist.
+- No tests yet for the Express app. The Python services will use `pytest`; add the commands here when they exist.
+- Database migrations (`db/`): `pip install -r db/requirements-dev.txt`, then `cd db && pytest` (needs a local Postgres; set `TEST_DATABASE_URL` to its admin URL, default `postgresql://postgres:postgres@localhost:5432/postgres`; each run creates and drops its own database). Apply to a local or throwaway database with `python db/migrate.py <database-url>`.
 
 ## Current Express architecture (until replaced)
 
