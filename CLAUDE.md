@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Instructions for Claude Code and every Myagdi agent working in this repository. Read this file first, every time.
+Instructions for Claude Code and every Duo agent working in this repository. Read this file first, every time.
 
 ## Source of truth
 
@@ -11,7 +11,7 @@ Read it before starting work if your tools can open it. Work only on backlog ite
 
 ## What this repo is
 
-The backend for Myagdi (working name; the current site is "Duo" at duo.myagdi.io), a Singapore startup building an AI valuation model for Chinese calligraphy, with identification and authenticity evidence later, plus a small curated marketplace. Founder: Umesh. Expert: calligrapher Kee Meng Cheng.
+The backend for Duo (duo.myagdi.io; the name for now), a Singapore startup building an AI valuation model for Chinese calligraphy, with identification and authenticity evidence later, plus a small curated marketplace. Founder: Umesh. Expert: calligrapher Kee Meng Cheng.
 
 **Current state (main branch):** Express.js + Prisma on Railway, Supabase PostgreSQL. Serves the live marketplace.
 
@@ -27,8 +27,8 @@ Both services deploy to Railway from this repo. One Supabase Postgres database (
 
 ## Rules for every agent and session
 
-- **Never push to `main`. Never merge.** Work on a branch named `agent/<backlog-id>-<short-slug>` (e.g. `agent/p0-5-fastapi-auth`), push it, and leave the pull request for Umesh. Only Umesh merges.
-- **One backlog item per branch, small diffs.** Split big items into pull-request-sized pieces.
+- **Never push to `main`. Never merge.** Work on a branch named `agent/<backlog-id>-c<chunk>-<short-slug>` (e.g. `agent/p0-6-c1-fastapi-auth`), push it, and leave the pull request for Umesh. Only Umesh merges.
+- **One small chunk per branch.** Each backlog item is split into chunks of one concern each (aim for under about 300 changed lines), listed under the item in the HQ doc. Chunks of the same item stack: build on the previous unmerged chunk's branch, at most 3 unmerged branches per repo. Umesh merges them in order with "Create a merge commit" (not squash), so stacked branches stay clean.
 - **Tests with every change.** Add or update tests; they must pass locally. Never weaken a test to make it pass.
 - **No production access.** Never use, request or commit real credentials (Supabase, Railway, API keys). Test against a local or throwaway database. Secrets live only in `.env` (git-ignored) and the hosting dashboards.
 - **Art judgements belong to Kee Meng Cheng.** Never decide or invent an attribution, authenticity, quality or price label; agents may only propose labels for his review.
