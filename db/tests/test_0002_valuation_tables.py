@@ -57,13 +57,16 @@ def test_valuation_tables_and_pgvector_exist(db):
 
 
 def test_no_public_views_for_valuation_tables(db):
-    views = {
+    # The exact set of views is asserted in test_0003_marketplace.py; here,
+    # no view may read from a valuation table.
+    used = {
         r[0]
         for r in db.execute(
-            "SELECT table_name FROM information_schema.views WHERE table_schema = 'public'"
+            "SELECT table_name FROM information_schema.view_table_usage"
+            " WHERE view_schema = 'public'"
         )
     }
-    assert views == {"public_artworks", "public_artwork_images"}
+    assert used and not used & {"sales", "appraisals", "embeddings"}
 
 
 # --- sales -------------------------------------------------------------------
