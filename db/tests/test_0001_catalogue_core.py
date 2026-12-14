@@ -29,8 +29,9 @@ def add_artwork(db, artist_id, usage_rights="display", **extra):
 
 def add_image(db, artwork_id, usage_rights="display", kind="full", is_primary=False):
     return db.execute(
-        "INSERT INTO artwork_images (artwork_id, kind, storage_path, is_primary, source, usage_rights)"
-        " VALUES (%s, %s, 'path/x.jpg', %s, 'test', %s) RETURNING id",
+        "INSERT INTO artwork_images"
+        " (artwork_id, kind, storage_path, store, is_primary, source, usage_rights)"
+        " VALUES (%s, %s, 'path/x.jpg', 'supabase', %s, 'test', %s) RETURNING id",
         (artwork_id, kind, is_primary, usage_rights),
     ).fetchone()[0]
 
