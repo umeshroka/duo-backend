@@ -11,7 +11,7 @@ import psycopg
 import pytest
 
 from conftest import throwaway_database
-from copy_from_prisma import CopyError, copy_all
+from copy_from_prisma import CopyError, copy_all, report_problems
 from migrate import apply_migrations
 
 FAKE_SCHEMA = Path(__file__).with_name("fake_prisma_schema.sql")
@@ -84,6 +84,7 @@ def test_counts_match_and_are_reported(old_url, new_url):
     assert report["artwork_images"] == (31, 31)
     assert report["users"] == (1, 1)
     assert report["sellers"] == (1, 1)
+    assert report["listings"] == (1, 1)  # only Work 0 has a price
     for table in ("artwork_enquiries", "service_enquiries", "masterclass_enquiries"):
         assert report[table] == (1, 1)
 
@@ -98,9 +99,9 @@ def test_artwork_fields_and_data_rights(old_url, new_url):
     copy_all(old_url, new_url)
     row = fetch(new_url, "SELECT artist_id::text, title_en, medium, category, mounting, tags,"
                 " source, usage_rights, height_cm, width_cm FROM artworks WHERE id = %s", (W1,))
-    # Sizes are left for chunk 6; NULL tags become an empty list.
+    # Sizes copied as-is (cm, height x width); NULL tags become an empty list.
     assert row == [(A1, "Work 0", "Paper", "Calligraphy", "Scroll", [], "marketplace",
-                    "display", None, None)]
+                    "display", 130, 60)]
 
 
 def test_images_are_cloudinary_with_current_url(old_url, new_url):
@@ -144,3 +145,81 @@ def test_old_database_is_not_changed(old_url, new_url):
     before = fetch(old_url, 'SELECT count(*) FROM "Artwork"')
     copy_all(old_url, new_url)
     assert fetch(old_url, 'SELECT count(*) FROM "Artwork"') == before
+
+
+# Chunk 6: sizes, SGD prices and the report of works to check by hand.
+
+def test_unsized_works_stay_unsized(old_url, new_url):
+    copy_all(old_url, new_url)
+    rows = fetch(new_url, "SELECT count(*) FROM artworks WHERE height_cm IS NULL"
+                 " AND width_cm IS NULL AND id <> %s", (W1,))
+    assert rows == [(30,)]
+
+
+def test_odd_sizes_are_copied_unchanged(old_url, new_url):
+    with psycopg.connect(old_url) as conn:
+        conn.execute('UPDATE "Artwork" SET "heightCm" = 3, "widthCm" = 1500 WHERE "id" = %s', (W1,))
+    copy_all(old_url, new_url)
+    assert fetch(new_url, "SELECT height_cm, width_cm FROM artworks WHERE id = %s",
+                 (W1,)) == [(3, 1500)]
+
+
+def test_priced_work_gets_one_sgd_listing_from_kee_meng_cheng(old_url, new_url):
+    copy_all(old_url, new_url)
+    rows = fetch(new_url, "SELECT l.artwork_id::text, l.asking_price, l.currency, l.status,"
+                 " s.name, l.created_at FROM listings l JOIN sellers s ON s.id = l.seller_id")
+    assert rows == [(W1, 1200, "SGD", "active", "Kee Meng Cheng",
+                     WHEN.replace(tzinfo=timezone.utc))]
+
+
+def test_unpriced_works_get_no_listing(old_url, new_url):
+    copy_all(old_url, new_url)
+    rows = fetch(new_url, "SELECT count(*) FROM artworks a WHERE NOT EXISTS"
+                 " (SELECT 1 FROM listings l WHERE l.artwork_id = a.id)")
+    assert rows == [(30,)]
+
+
+def test_report_lists_missing_and_implausible_values(old_url):
+    with psycopg.connect(old_url) as conn:
+        conn.execute('UPDATE "Artwork" SET "heightCm" = 4.5, "widthCm" = 1000.5, "price" = 0'
+                     ' WHERE "id" = %s', (W1,))
+        w1 = conn.execute('SELECT "id" FROM "Artwork" WHERE "title" = \'Work 1\'').fetchone()[0]
+        conn.execute('UPDATE "Artwork" SET "heightCm" = 68.125, "widthCm" = 34, "price" = 800'
+                     ' WHERE "id" = %s', (w1,))
+    problems = report_problems(old_url)
+    assert [p for p in problems if p[0] == W1] == [
+        (W1, "Work 0", "height 4.5 cm is outside 5-1,000 cm"),
+        (W1, "Work 0", "width 1000.5 cm is outside 5-1,000 cm"),
+        (W1, "Work 0", "price 0 SGD is zero or below"),
+    ]
+    assert [p for p in problems if p[0] == w1] == [
+        (w1, "Work 1", "height 68.125 cm will be kept to 2 decimals")]
+    # The other 29 works have no size and no price.
+    assert len(problems) == 3 + 1 + 29 * 3
+    assert ("no price (copied unpriced, no listing)" in
+            [p[2] for p in problems if p[1] == "Work 2"])
+
+
+def test_report_is_empty_when_every_work_is_sized_and_priced(old_url):
+    with psycopg.connect(old_url) as conn:
+        conn.execute('UPDATE "Artwork" SET "heightCm" = 100, "widthCm" = 40, "price" = 500')
+    assert report_problems(old_url) == []
+
+
+def test_report_changes_nothing(old_url):
+    query = 'SELECT "id", "heightCm", "widthCm", "price" FROM "Artwork" ORDER BY "id"'
+    before = fetch(old_url, query)
+    report_problems(old_url)
+    assert fetch(old_url, query) == before
+
+
+def test_size_the_new_database_rejects_stops_the_copy(old_url, new_url):
+    # A zero size breaks the new height_cm > 0 rule: nothing is kept, and the
+    # report names the work so Umesh can fix it by hand in the old database.
+    with psycopg.connect(old_url) as conn:
+        conn.execute('UPDATE "Artwork" SET "heightCm" = 0 WHERE "id" = %s', (W1,))
+    assert (W1, "Work 0", "height 0 cm is outside 5-1,000 cm") in report_problems(old_url)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        copy_all(old_url, new_url)
+    for table in ("artworks", "sellers", "listings"):
+        assert fetch(new_url, f"SELECT count(*) FROM {table}") == [(0,)]
