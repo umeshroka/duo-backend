@@ -218,11 +218,14 @@ def test_artwork_enquiry_round_trip(db, user, work):
 
 
 def test_service_and_masterclass_enquiries(db, user):
-    _insert(db, "service_enquiries", enquiry(user, service_id=uuid.uuid4()))
+    # services and masterclasses come from 0004, which adds these foreign keys.
+    service = _insert(db, "services", {"title": "t", "description": "d", "type": "Appraisal"})
+    masterclass = _insert(db, "masterclasses", {"title": "t", "description": "d"})
+    _insert(db, "service_enquiries", enquiry(user, service_id=service))
     _insert(
         db,
         "masterclass_enquiries",
-        enquiry(user, masterclass_id=uuid.uuid4(), selected_type="Group"),
+        enquiry(user, masterclass_id=masterclass, selected_type="Group"),
     )
 
 
