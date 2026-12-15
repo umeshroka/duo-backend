@@ -1,0 +1,31 @@
+"""Checks for the API starter: the health address and the basics around it."""
+
+
+def test_health_says_ok(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_health_is_json(client):
+    response = client.get("/health")
+    assert response.headers["content-type"] == "application/json"
+
+
+def test_health_only_answers_get(client):
+    response = client.post("/health")
+    assert response.status_code == 405
+
+
+def test_unknown_address_is_404(client):
+    response = client.get("/no-such-page")
+    assert response.status_code == 404
+
+
+def test_api_description_lists_health(client):
+    # FastAPI publishes a machine-readable list of every address at /openapi.json.
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    spec = response.json()
+    assert spec["info"]["title"] == "Duo API"
+    assert set(spec["paths"]) == {"/health"}

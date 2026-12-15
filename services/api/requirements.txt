@@ -1,0 +1,3 @@
+# Packages the API needs to run (installed on Railway and locally).
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
