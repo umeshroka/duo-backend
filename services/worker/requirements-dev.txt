@@ -1,0 +1,4 @@
+# Everything in requirements.txt, plus the tools for running the tests.
+# Exact versions, as decided 21 Dec 2026.
+-r requirements.txt
+pytest==9.2.0

@@ -1,0 +1,3 @@
+# Packages the worker needs to run (installed on Railway and locally).
+# None yet: the starter uses only Python's standard library. Collection and
+# model jobs will add theirs here, each pinned to an exact version (==).
