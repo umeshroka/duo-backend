@@ -1,0 +1,4 @@
+# Tools for the repo checks in ci/tests (they check the CI setup itself).
+# Exact versions (==), as decided 21 Dec 2026.
+pytest==9.2.0
+PyYAML==6.0.5
