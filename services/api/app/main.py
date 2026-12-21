@@ -1,0 +1,25 @@
+"""The FastAPI application: the object uvicorn serves.
+
+Run it from services/api with:
+    uvicorn app.main:app --reload --port 8000
+
+Only a health check for now; the marketplace and valuation endpoints
+arrive in P0-6 and later items.
+"""
+
+from fastapi import FastAPI
+
+app = FastAPI(
+    title="Duo API",
+    description="Marketplace and valuation API for Duo (duo.myagdi.io).",
+    version="0.1.0",
+)
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    """Answer 'ok' so Railway and the tests can check the API is up.
+
+    Touches no database, so it stays fast and never needs credentials.
+    """
+    return {"status": "ok"}
