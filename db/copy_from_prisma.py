@@ -1,4 +1,4 @@
-"""One-off copy of today's Prisma tables into the new schema (P0-4, chunk 5).
+"""One-off copy of today's Prisma tables into the new schema (P0-4, chunks 5 and 6).
 
     python db/copy_from_prisma.py <old-database-url> <new-database-url>
 
@@ -13,8 +13,12 @@ Decisions applied (Decision log, 14 Dec 2026):
 - one seller row for Kee Meng Cheng, who sells the existing listed works;
 - each artwork's image becomes an artwork_images row with store 'cloudinary'
   and its current URL as storage_path;
-- NULL editorial tags become an empty list.
-Chunk 6 adds sizes, prices and listings, plus the missing-data report.
+- NULL editorial tags become an empty list;
+- sizes are cm, height x width, copied as-is (the new columns keep 2 decimals);
+- every existing price is SGD; each priced work gets one active listing with
+  Kee Meng Cheng as seller; a work with no price stays unpriced (no listing);
+- before copying, the script prints a report of works with a missing or
+  implausible size or no price, for Umesh to fix by hand. It changes nothing.
 AI Playground rows (AiArtwork) are not copied: the Playground is being removed.
 """
 
@@ -23,6 +27,8 @@ import sys
 import psycopg
 
 SELLER_NAME = "Kee Meng Cheng"
+CURRENCY = "SGD"  # every existing price is SGD (Decision log, 14 Dec 2026)
+MIN_CM, MAX_CM = 5, 1000  # sizes outside this range are reported as implausible
 
 # Each entry: (old table, new table, [(expression read from old, new column)]).
 # Expressions in single quotes are fixed values written to every row.
@@ -40,7 +46,8 @@ COPIES = [
         ('"id"', "id"), ('"artistId"', "artist_id"), ('"title"', "title_en"),
         ('"description"', "description"), ('"longDescription"', "long_description"),
         ('"medium"::text', "medium"), ('"category"::text', "category"),
-        ('"mounting"::text', "mounting"), ('"year"', "year"),
+        ('"mounting"::text', "mounting"), ('"heightCm"', "height_cm"),
+        ('"widthCm"', "width_cm"), ('"year"', "year"),
         ("COALESCE(\"additionalTags\", '{}')", "tags"), ('"isFeatured"', "is_featured"),
         ("'marketplace'", "source"), ("'display'", "usage_rights"),
         ('"createdAt"', "created_at"), ('"createdAt"', "updated_at")]),
@@ -87,6 +94,32 @@ def count(conn, table: str) -> int:
     return conn.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0]
 
 
+def report_problems(old_url: str) -> list[tuple[str, str, str]]:
+    """List works with a missing or implausible size or no price.
+
+    Returns (artwork id, title, problem) rows. Only reads the old database.
+    """
+    with psycopg.connect(old_url) as old:
+        old.read_only = True
+        rows = old.execute('SELECT "id", "title", "heightCm", "widthCm", "price"'
+                           ' FROM "Artwork" ORDER BY "title", "id"').fetchall()
+    problems = []
+    for work_id, title, height, width, price in rows:
+        for side, cm in (("height", height), ("width", width)):
+            if cm is None:
+                problems.append((work_id, title, f"no {side}"))
+            elif not MIN_CM <= cm <= MAX_CM:
+                problems.append((work_id, title,
+                                 f"{side} {cm:g} cm is outside {MIN_CM}-{MAX_CM:,} cm"))
+            elif round(cm, 2) != cm:
+                problems.append((work_id, title, f"{side} {cm:g} cm will be kept to 2 decimals"))
+        if price is None:
+            problems.append((work_id, title, "no price (copied unpriced, no listing)"))
+        elif price <= 0:
+            problems.append((work_id, title, f"price {price:g} {CURRENCY} is zero or below"))
+    return problems
+
+
 def copy_all(old_url: str, new_url: str) -> list[tuple[str, int, int]]:
     """Copy every table; return (new table, old count, new count) for each."""
     with psycopg.connect(old_url) as old, psycopg.connect(new_url) as new:
@@ -96,8 +129,7 @@ def copy_all(old_url: str, new_url: str) -> list[tuple[str, int, int]]:
         new.execute("SET TIME ZONE 'UTC'")
 
         not_empty = [t for _, t, _ in COPIES if count(new, t) > 0]
-        if count(new, "sellers") > 0:
-            not_empty.append("sellers")
+        not_empty += [t for t in ("sellers", "listings") if count(new, t) > 0]
         if not_empty:
             raise CopyError(f"new database already has rows in: {', '.join(not_empty)}")
 
@@ -109,10 +141,22 @@ def copy_all(old_url: str, new_url: str) -> list[tuple[str, int, int]]:
             with new.cursor() as cur:
                 cur.executemany(f"INSERT INTO {new_table} ({names}) VALUES ({slots})", rows)
 
-        new.execute("INSERT INTO sellers (name) VALUES (%s)", (SELLER_NAME,))
+        seller_id = new.execute("INSERT INTO sellers (name) VALUES (%s) RETURNING id",
+                                (SELLER_NAME,)).fetchone()[0]
+
+        # One active listing per priced work; works with no price get none.
+        priced = old.execute('SELECT "id", "price", "createdAt" FROM "Artwork"'
+                             ' WHERE "price" IS NOT NULL').fetchall()
+        with new.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO listings (artwork_id, seller_id, asking_price, currency, status,"
+                " created_at, updated_at) VALUES (%s, %s, %s, %s, 'active', %s, %s)",
+                [(work_id, seller_id, price, CURRENCY, made, made)
+                 for work_id, price, made in priced])
 
         report = [(t, count(old, o), count(new, t)) for o, t, _ in COPIES]
         report.append(("sellers", 1, count(new, "sellers")))
+        report.append(("listings", len(priced), count(new, "listings")))
         wrong = [r for r in report if r[1] != r[2]]
         if wrong:
             new.rollback()
@@ -124,6 +168,15 @@ def copy_all(old_url: str, new_url: str) -> list[tuple[str, int, int]]:
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit("usage: python db/copy_from_prisma.py <old-database-url> <new-database-url>")
+    try:
+        problems = report_problems(sys.argv[1])
+    except psycopg.Error as err:
+        sys.exit(f"could not read the old database, nothing copied: {err}")
+    print(f"works to check by hand ({len(problems)} problems; nothing is changed for them):")
+    for work_id, title, problem in problems:
+        print(f"  {work_id}  {title}: {problem}")
+    if not problems:
+        print("  none")
     try:
         result = copy_all(sys.argv[1], sys.argv[2])
     except (CopyError, psycopg.Error) as err:
