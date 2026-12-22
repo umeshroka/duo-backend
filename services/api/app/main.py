@@ -9,11 +9,15 @@ arrive in P0-6 and later items.
 
 from fastapi import FastAPI
 
+from app.errors import add_error_handlers
+
 app = FastAPI(
     title="Duo API",
     description="Marketplace and valuation API for Duo (duo.myagdi.io).",
     version="0.1.0",
 )
+# Errors go out as {"error": "..."}, like Express, because the website reads that.
+add_error_handlers(app)
 
 
 @app.get("/health")
