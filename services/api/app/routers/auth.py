@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.body import json_body
-from app.db import get_db
+from app.db import DbConnection
 from app.errors import express_catch
 from app.security import create_token, hash_password, verify_password
 
@@ -33,8 +33,10 @@ def _token_and_user(row: dict) -> dict:
     }
 
 
+# The "*" lets conn come last, so FastAPI reads the body before taking a
+# database connection, in the same order as Express.
 @router.post("/sign-up", status_code=201)
-def sign_up(body: dict = Depends(json_body), conn=Depends(get_db)):
+def sign_up(*, body: dict = Depends(json_body), conn: DbConnection):
     with express_catch("Failed to create account"):
         email = body.get("email")
         _require_text(email)
@@ -57,7 +59,7 @@ def sign_up(body: dict = Depends(json_body), conn=Depends(get_db)):
 
 
 @router.post("/sign-in")
-def sign_in(body: dict = Depends(json_body), conn=Depends(get_db)):
+def sign_in(*, body: dict = Depends(json_body), conn: DbConnection):
     with express_catch("Authentication failed"):
         email = body.get("email")
         _require_text(email)

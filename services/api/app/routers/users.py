@@ -1,7 +1,9 @@
 """GET, PUT and DELETE /users/profile, answering exactly like controllers/users.js.
 
 Every address here needs a valid login token (the current_user check), like
-Express's verifyToken middleware.
+Express's verifyToken middleware. The "*" in each function lets conn come
+last, so the token is checked before a database connection is taken, as in
+Express (a bad token gets 401 even if the database is down).
 """
 
 from datetime import datetime, timezone
@@ -10,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 
 from app.body import is_truthy, json_body
-from app.db import get_db
+from app.db import DbConnection
 from app.errors import express_catch
 from app.security import current_user
 
@@ -37,7 +39,7 @@ def _profile(row: dict) -> dict:
 
 
 @router.get("/profile")
-def get_profile(user: dict = Depends(current_user), conn=Depends(get_db)):
+def get_profile(*, user: dict = Depends(current_user), conn: DbConnection):
     with express_catch("Failed to fetch user profile"):
         row = conn.execute(
             "SELECT id, email, first_name, last_name, phone_number, created_at"
@@ -51,7 +53,10 @@ def get_profile(user: dict = Depends(current_user), conn=Depends(get_db)):
 
 @router.put("/profile")
 def update_profile(
-    user: dict = Depends(current_user), body: dict = Depends(json_body), conn=Depends(get_db)
+    *,
+    user: dict = Depends(current_user),
+    body: dict = Depends(json_body),
+    conn: DbConnection,
 ):
     with express_catch("Failed to update user profile"):
         if is_truthy(body.get("hashedPassword")) or is_truthy(body.get("id")):
@@ -87,7 +92,7 @@ def update_profile(
 
 
 @router.delete("/profile")
-def delete_profile(user: dict = Depends(current_user), conn=Depends(get_db)):
+def delete_profile(*, user: dict = Depends(current_user), conn: DbConnection):
     with express_catch("Failed to delete user account"):
         user_id = str(user["userId"])
         # All in one transaction: if anything fails, nothing is deleted.

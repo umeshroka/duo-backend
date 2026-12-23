@@ -203,6 +203,16 @@ def test_profile_needs_a_valid_token(api, method):
     assert response.json() == {"error": "Invalid token."}
 
 
+def test_bad_token_answers_401_even_without_a_database(monkeypatch):
+    # The token is checked first, as in Express; no database is touched.
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("JWT_SECRET", TEST_SECRET)
+    with TestClient(app) as test_client:
+        response = test_client.get("/users/profile", headers=auth_header("not-a-token"))
+    assert response.status_code == 401
+    assert response.json() == {"error": "Invalid token."}
+
+
 def test_profile_without_jwt_secret_answers_401_like_express(api, token, monkeypatch):
     monkeypatch.delenv("JWT_SECRET")
     response = api.get("/users/profile", headers=auth_header(token))
