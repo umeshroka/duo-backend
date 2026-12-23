@@ -1,4 +1,4 @@
-"""One-off copy of today's Prisma tables into the new schema (P0-4, chunks 5 and 6).
+"""One-off copy of today's Prisma tables into the new schema (P0-4, chunks 5 to 7).
 
     python db/copy_from_prisma.py <old-database-url> <new-database-url>
 
@@ -14,11 +14,17 @@ Decisions applied (Decision log, 14 Dec 2026):
 - each artwork's image becomes an artwork_images row with store 'cloudinary'
   and its current URL as storage_path;
 - NULL editorial tags become an empty list;
-- sizes are cm, height x width, copied as-is (the new columns keep 2 decimals);
+- sizes are height x width (the new columns keep 2 decimals);
 - every existing price is SGD; each priced work gets one active listing with
   Kee Meng Cheng as seller; a work with no price stays unpriced (no listing);
 - before copying, the script prints a report of works with a missing or
   implausible size or no price, for Umesh to fix by hand. It changes nothing.
+
+Decisions applied (Decision log, 23 Dec 2026):
+- the old IDs (e.g. "1", "CC09") are copied unchanged; migration 0006 made
+  every id column text so they fit, and page addresses keep working;
+- the live heightCm and widthCm values are really mm, so the script divides
+  each by 10 into height_cm and width_cm, and the report checks those cm values.
 AI Playground rows (AiArtwork) are not copied: the Playground is being removed.
 """
 
@@ -28,7 +34,8 @@ import psycopg
 
 SELLER_NAME = "Kee Meng Cheng"
 CURRENCY = "SGD"  # every existing price is SGD (Decision log, 14 Dec 2026)
-MIN_CM, MAX_CM = 5, 1000  # sizes outside this range are reported as implausible
+MIN_CM, MAX_CM = 5, 1000  # sizes (in cm) outside this range are reported as implausible
+MM_PER_CM = 10  # the old "heightCm"/"widthCm" columns hold mm (Decision log, 23 Dec 2026)
 
 # Each entry: (old table, new table, [(expression read from old, new column)]).
 # Expressions in single quotes are fixed values written to every row.
@@ -46,8 +53,10 @@ COPIES = [
         ('"id"', "id"), ('"artistId"', "artist_id"), ('"title"', "title_en"),
         ('"description"', "description"), ('"longDescription"', "long_description"),
         ('"medium"::text', "medium"), ('"category"::text', "category"),
-        ('"mounting"::text', "mounting"), ('"heightCm"', "height_cm"),
-        ('"widthCm"', "width_cm"), ('"year"', "year"),
+        ('"mounting"::text', "mounting"),
+        (f'"heightCm"::float8 / {MM_PER_CM}', "height_cm"),  # mm to cm
+        (f'"widthCm"::float8 / {MM_PER_CM}', "width_cm"),
+        ('"year"', "year"),
         ("COALESCE(\"additionalTags\", '{}')", "tags"), ('"isFeatured"', "is_featured"),
         ("'marketplace'", "source"), ("'display'", "usage_rights"),
         ('"createdAt"', "created_at"), ('"createdAt"', "updated_at")]),
@@ -97,7 +106,9 @@ def count(conn, table: str) -> int:
 def report_problems(old_url: str) -> list[tuple[str, str, str]]:
     """List works with a missing or implausible size or no price.
 
-    Returns (artwork id, title, problem) rows. Only reads the old database.
+    Sizes are checked after converting the old mm values to cm, the way the
+    copy will store them. Returns (artwork id, title, problem) rows. Only reads
+    the old database.
     """
     with psycopg.connect(old_url) as old:
         old.read_only = True
@@ -105,14 +116,17 @@ def report_problems(old_url: str) -> list[tuple[str, str, str]]:
                            ' FROM "Artwork" ORDER BY "title", "id"').fetchall()
     problems = []
     for work_id, title, height, width, price in rows:
-        for side, cm in (("height", height), ("width", width)):
-            if cm is None:
+        for side, mm in (("height", height), ("width", width)):
+            if mm is None:
                 problems.append((work_id, title, f"no {side}"))
-            elif not MIN_CM <= cm <= MAX_CM:
-                problems.append((work_id, title,
-                                 f"{side} {cm:g} cm is outside {MIN_CM}-{MAX_CM:,} cm"))
+                continue
+            cm = mm / MM_PER_CM
+            if not MIN_CM <= cm <= MAX_CM:
+                problems.append((work_id, title, f"{side} {cm:g} cm (from {mm:g} mm)"
+                                 f" is outside {MIN_CM}-{MAX_CM:,} cm"))
             elif round(cm, 2) != cm:
-                problems.append((work_id, title, f"{side} {cm:g} cm will be kept to 2 decimals"))
+                problems.append((work_id, title, f"{side} {cm:g} cm (from {mm:g} mm)"
+                                 " will be kept to 2 decimals"))
         if price is None:
             problems.append((work_id, title, "no price (copied unpriced, no listing)"))
         elif price <= 0:
