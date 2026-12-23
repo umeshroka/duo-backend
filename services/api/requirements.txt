@@ -2,3 +2,5 @@
 # Exact versions (==), as decided 21 Dec 2026, so every machine gets the same.
 fastapi==0.168.4
 uvicorn[standard]==0.58.0
+bcrypt==5.1.0
+PyJWT==2.15.1

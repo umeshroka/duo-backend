@@ -29,3 +29,9 @@ def test_api_description_lists_health(client):
     spec = response.json()
     assert spec["info"]["title"] == "Duo API"
     assert set(spec["paths"]) == {"/health"}
+
+
+def test_errors_use_the_express_shape(client):
+    # The website reads data.error, so errors must not come back as {"detail": ...}.
+    assert client.get("/no-such-page").json() == {"error": "Not Found"}
+    assert client.post("/health").json() == {"error": "Method Not Allowed"}
