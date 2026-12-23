@@ -48,6 +48,11 @@ Both services deploy to Railway from this repo. One Supabase Postgres database (
 - Database migrations (`db/`): `pip install -r db/requirements-dev.txt`, then `cd db && pytest` (needs a local Postgres; set `TEST_DATABASE_URL` to its admin URL, default `postgresql://postgres:postgres@localhost:5432/postgres`; each run creates and drops its own database). Apply to a local or throwaway database with `python db/migrate.py <database-url>`.
 - One-off copy from the old Prisma tables (Umesh runs it; agents never touch production): `python db/copy_from_prisma.py <old-database-url> <new-database-url>`, after migrating the new database.
 
+## Automatic checks (CI)
+
+- `.github/workflows/tests.yml` runs on every branch push (GitHub Actions, Python 3.13, read-only, no secrets): `pytest` in `services/api`, `services/worker`, `db` (on a throwaway Postgres 16 + pgvector) and `ci` (checks that every requirements file pins exact versions and that the workflow covers every suite). Run the same commands locally before pushing; a red cross on the branch means one of them failed.
+- Pin every Python package to one exact version (`==`) in its requirements file; the `ci` tests fail otherwise.
+
 ## Current Express architecture (until replaced)
 
 - `server.js` entry point; `controllers/` one router per resource using `lib/prisma.js` directly; `middleware/verify-token.js` JWT check.

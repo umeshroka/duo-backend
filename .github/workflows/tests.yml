@@ -1,0 +1,96 @@
+# Runs every Python test suite on GitHub's computers each time any branch is
+# pushed, so each branch shows a green tick or a red cross before merging.
+# No secrets: the database is a throwaway Postgres made for this run only.
+name: Python tests
+
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older, unfinished run.
+concurrency:
+  group: python-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # One Python version for api, worker and db alike.
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  api:
+    name: API tests (services/api)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
+
+  worker:
+    name: Worker tests (services/worker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/worker
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
+
+  db:
+    name: Database migration tests (db)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        # Postgres 16 with the pgvector extension, thrown away after the run.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    defaults:
+      run:
+        working-directory: db
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
+
+  repo-checks:
+    name: Repo checks (ci)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ci
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
