@@ -4,17 +4,30 @@ Run it from services/api with:
     uvicorn app.main:app --reload --port 8000
 
 Only a health check for now; the marketplace and valuation endpoints
-arrive in P0-6 and later items.
+arrive in P0-6 and later items. The database connection is in app/db.py.
 """
+
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.db import close_pool
 from app.errors import add_error_handlers
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Nothing to do at start: the database pool opens on first use.
+    yield
+    # When the app stops, close the database connections cleanly.
+    close_pool()
+
 
 app = FastAPI(
     title="Duo API",
     description="Marketplace and valuation API for Duo (duo.myagdi.io).",
     version="0.1.0",
+    lifespan=lifespan,
 )
 # Errors go out as {"error": "..."}, like Express, because the website reads that.
 add_error_handlers(app)

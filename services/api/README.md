@@ -1,8 +1,9 @@
 # Duo API (services/api)
 
 The new Python web API, built with FastAPI. It will replace the Express app at the
-repo root (P0-6). So far it has a health check and the sign-in basics (passwords and
-login tokens that work exactly like Express, in `app/security.py`); the endpoints follow.
+repo root (P0-6). So far it has a health check, the sign-in basics (passwords and
+login tokens that work exactly like Express, in `app/security.py`) and the database
+connection (`app/db.py`); the endpoints follow.
 
 ## Run it locally (port 8000, so it does not clash with Express on 3000)
 
@@ -23,12 +24,20 @@ http://localhost:8000/docs for the interactive list of endpoints.
 - `JWT_SECRET`: the secret that signs login tokens. It must be the same value Express
   uses, or tokens from the current site stop working. Set it in your shell or the host's
   settings; never commit it. Not needed for the health check or the tests.
+- `DATABASE_URL`: the Postgres address (Supabase in production). Read the first time an
+  endpoint needs the database, so the health check runs without it. Locally, point it at
+  a local database you migrated with `python db/migrate.py <database-url>`; never commit it.
 
 ## Run the tests
+
+The tests need a local Postgres 16 with the pgvector extension (no real credentials).
+Each run makes its own throwaway database on it, applies every file in `db/migrations`,
+and drops it at the end. Set `TEST_DATABASE_URL` to the server's admin address if it is
+not the default `postgresql://postgres:postgres@localhost:5432/postgres`, then:
 
 ```
 pytest
 ```
 
-No database or credentials are needed: the tests use a made-up secret, plus a password
-hash and tokens made by the Express libraries with made-up values.
+Login tests use a made-up secret, plus a password hash and tokens made by the Express
+libraries with made-up values.

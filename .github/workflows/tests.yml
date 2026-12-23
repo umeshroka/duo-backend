@@ -24,6 +24,22 @@ jobs:
     name: API tests (services/api)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        # The same throwaway Postgres 16 + pgvector as the db job; the api
+        # tests apply db/migrations to a fresh database on it.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     defaults:
       run:
         working-directory: services/api
