@@ -1,7 +1,7 @@
 """The database connection (app/db.py) and the throwaway test database.
 
-The routes below are made inside the tests on a separate little app, so the
-real API gains no new addresses in this chunk.
+The routes below are made inside the tests on a separate little app, so these
+tests never add addresses to the real API.
 """
 
 import psycopg
@@ -59,11 +59,16 @@ def test_health_check_needs_no_database(client, monkeypatch):
     assert app_db._pool is None
 
 
-def test_api_still_has_only_the_health_address():
-    paths = {route.path for route in app.routes} - {
-        "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"
+def test_api_methods_per_address(client):
+    # The database-free addresses stay /health; P0-6 chunk 3 added auth and profile.
+    spec = client.get("/openapi.json").json()
+    methods = {path: set(ops) for path, ops in spec["paths"].items()}
+    assert methods == {
+        "/health": {"get"},
+        "/auth/sign-up": {"post"},
+        "/auth/sign-in": {"post"},
+        "/users/profile": {"get", "put", "delete"},
     }
-    assert paths == {"/health"}
 
 
 # --- the connection, against the throwaway database -------------------------

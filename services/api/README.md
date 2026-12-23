@@ -2,8 +2,14 @@
 
 The new Python web API, built with FastAPI. It will replace the Express app at the
 repo root (P0-6). So far it has a health check, the sign-in basics (passwords and
-login tokens that work exactly like Express, in `app/security.py`) and the database
-connection (`app/db.py`); the endpoints follow.
+login tokens that work exactly like Express, in `app/security.py`), the database
+connection (`app/db.py`), and the first endpoints, answering exactly like Express
+(same requests, answers, messages and status codes):
+
+- `POST /auth/sign-up`, `POST /auth/sign-in` (`app/routers/auth.py`)
+- `GET`, `PUT`, `DELETE /users/profile`, with a login token (`app/routers/users.py`)
+
+The other endpoints follow in later chunks.
 
 ## Run it locally (port 8000, so it does not clash with Express on 3000)
 
