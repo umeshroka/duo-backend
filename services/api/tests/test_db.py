@@ -6,7 +6,7 @@ tests never add addresses to the real API.
 
 import psycopg
 import pytest
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import db as app_db
@@ -17,22 +17,36 @@ def make_test_app() -> FastAPI:
     test_app = FastAPI()
 
     @test_app.get("/one")
-    def one(conn=Depends(app_db.get_db)):
+    def one(conn: app_db.DbConnection):
         return conn.execute("SELECT 1 AS one").fetchone()
 
     @test_app.post("/artists/{artist_id}")
-    def add_artist(artist_id: str, conn=Depends(app_db.get_db)):
+    def add_artist(artist_id: str, conn: app_db.DbConnection):
         conn.execute(
             "INSERT INTO artists (id, name_en) VALUES (%s, %s)", (artist_id, "Test artist")
         )
         return {"id": artist_id}
 
     @test_app.post("/artists/{artist_id}/then-fail")
-    def add_artist_then_fail(artist_id: str, conn=Depends(app_db.get_db)):
+    def add_artist_then_fail(artist_id: str, conn: app_db.DbConnection):
         conn.execute(
             "INSERT INTO artists (id, name_en) VALUES (%s, %s)", (artist_id, "Test artist")
         )
         raise RuntimeError("something went wrong after the insert")
+
+    @test_app.post("/artists/{artist_id}/fail-at-save")
+    def add_artist_fail_at_save(artist_id: str, conn: app_db.DbConnection):
+        conn.execute(
+            "INSERT INTO artists (id, name_en) VALUES (%s, %s)", (artist_id, "Test artist")
+        )
+        # A rule Postgres checks only when the changes are saved (committed):
+        # the endpoint itself finishes without error, then the save fails.
+        conn.execute(
+            "CREATE TEMP TABLE save_check (v int UNIQUE DEFERRABLE INITIALLY DEFERRED)"
+            " ON COMMIT DROP"
+        )
+        conn.execute("INSERT INTO save_check (v) VALUES (1), (1)")
+        return {"saved": True}
 
     return test_app
 
@@ -102,6 +116,15 @@ def test_request_changes_are_undone_when_it_fails(database, db):
     with TestClient(make_test_app(), raise_server_exceptions=False) as test_client:
         assert test_client.post("/artists/UNDONE1/then-fail").status_code == 500
     assert db.execute("SELECT id FROM artists WHERE id = 'UNDONE1'").fetchone() is None
+
+
+def test_a_failed_save_is_reported_before_the_answer_is_sent(database, db):
+    # The save must happen before the answer goes out, so a failed save gives
+    # the visitor an error instead of a false "saved", and keeps nothing.
+    with TestClient(make_test_app(), raise_server_exceptions=False) as test_client:
+        response = test_client.post("/artists/SAVEFAIL1/fail-at-save")
+    assert response.status_code == 500
+    assert db.execute("SELECT id FROM artists WHERE id = 'SAVEFAIL1'").fetchone() is None
 
 
 def test_stopping_the_app_closes_the_pool(database):
