@@ -3,8 +3,8 @@
 1. Every Python requirements file pins each package to one exact version
    (==), as decided 21 Dec 2026.
 2. The GitHub Actions workflow runs on every branch push and runs the api,
-   worker, db and repo-check tests, the db tests on Postgres 16 + pgvector,
-   all with the same Python version and with no secrets.
+   worker, db and repo-check tests, the db and api tests on Postgres 16 +
+   pgvector, all with the same Python version and with no secrets.
 """
 
 import re
@@ -99,11 +99,12 @@ def test_workflow_uses_one_python_version():
         assert setups[0]["with"]["python-version"] == "${{ env.PYTHON_VERSION }}"
 
 
-def test_db_tests_use_throwaway_postgres_16_with_pgvector():
-    db = load_workflow()["jobs"]["db"]
-    postgres = db["services"]["postgres"]
+@pytest.mark.parametrize("job_name", ["db", "api"])
+def test_database_tests_use_throwaway_postgres_16_with_pgvector(job_name):
+    job = load_workflow()["jobs"][job_name]
+    postgres = job["services"]["postgres"]
     assert postgres["image"] == "pgvector/pgvector:pg16"
-    assert db["env"]["TEST_DATABASE_URL"].endswith("@localhost:5432/postgres")
+    assert job["env"]["TEST_DATABASE_URL"].endswith("@localhost:5432/postgres")
 
 
 def test_workflow_uses_no_secrets_and_reads_only():
