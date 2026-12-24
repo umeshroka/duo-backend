@@ -32,6 +32,7 @@ def test_api_description_lists_every_address(client):
         "/health", "/auth/sign-up", "/auth/sign-in", "/users/profile",
         "/artists", "/artists/featured", "/artists/{artist_id}",
         "/artworks", "/artworks/{artwork_id}",
+        "/editorials", "/editorials/{editorial_id}", "/masterclasses", "/services",
     }
 
 
