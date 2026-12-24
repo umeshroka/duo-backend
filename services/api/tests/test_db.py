@@ -92,6 +92,9 @@ def test_api_methods_per_address(client):
         "/editorials/{editorial_id}": {"get"},
         "/masterclasses": {"get"},
         "/services": {"get"},
+        "/artwork-enquiries": {"post"},
+        "/service-enquiries": {"post"},
+        "/masterclass-enquiries": {"post"},
     }
 
 

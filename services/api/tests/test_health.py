@@ -33,6 +33,7 @@ def test_api_description_lists_every_address(client):
         "/artists", "/artists/featured", "/artists/{artist_id}",
         "/artworks", "/artworks/{artwork_id}",
         "/editorials", "/editorials/{editorial_id}", "/masterclasses", "/services",
+        "/artwork-enquiries", "/service-enquiries", "/masterclass-enquiries",
     }
 
 
