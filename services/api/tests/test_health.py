@@ -28,7 +28,11 @@ def test_api_description_lists_every_address(client):
     assert response.status_code == 200
     spec = response.json()
     assert spec["info"]["title"] == "Duo API"
-    assert set(spec["paths"]) == {"/health", "/auth/sign-up", "/auth/sign-in", "/users/profile"}
+    assert set(spec["paths"]) == {
+        "/health", "/auth/sign-up", "/auth/sign-in", "/users/profile",
+        "/artists", "/artists/featured", "/artists/{artist_id}",
+        "/artworks", "/artworks/{artwork_id}",
+    }
 
 
 def test_errors_use_the_express_shape(client):

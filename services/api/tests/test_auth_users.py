@@ -11,8 +11,8 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 
+from app.dates import js_date
 from app.main import app
-from app.routers.users import js_date
 from app.security import read_token
 from test_security import EXPRESS_HASH, PASSWORD, TEST_SECRET
 
