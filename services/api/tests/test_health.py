@@ -22,13 +22,13 @@ def test_unknown_address_is_404(client):
     assert response.status_code == 404
 
 
-def test_api_description_lists_health(client):
+def test_api_description_lists_every_address(client):
     # FastAPI publishes a machine-readable list of every address at /openapi.json.
     response = client.get("/openapi.json")
     assert response.status_code == 200
     spec = response.json()
     assert spec["info"]["title"] == "Duo API"
-    assert set(spec["paths"]) == {"/health"}
+    assert set(spec["paths"]) == {"/health", "/auth/sign-up", "/auth/sign-in", "/users/profile"}
 
 
 def test_errors_use_the_express_shape(client):

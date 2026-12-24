@@ -96,5 +96,6 @@ def current_user(authorization: str | None = Header(default=None)) -> dict:
         raise HTTPException(status_code=401, detail="Invalid token.")
     try:
         return read_token(parts[1])
-    except InvalidToken:
+    except (InvalidToken, RuntimeError):
+        # RuntimeError = JWT_SECRET not set; Express also answers 401 then.
         raise HTTPException(status_code=401, detail="Invalid token.")
