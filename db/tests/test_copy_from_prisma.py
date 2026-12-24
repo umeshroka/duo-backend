@@ -5,6 +5,7 @@ fake_prisma_schema.sql with made-up rows, and a new one with every migration.
 """
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import psycopg
@@ -15,15 +16,19 @@ from copy_from_prisma import CopyError, copy_all, report_problems
 from migrate import apply_migrations
 
 FAKE_SCHEMA = Path(__file__).with_name("fake_prisma_schema.sql")
-A1 = "11111111-1111-4111-8111-111111111111"  # first fake artist
-W1 = "22222222-2222-4222-8222-222222222222"  # first fake artwork
+# IDs shaped like the live database's own (Decision log, 23 Dec 2026).
+A1 = "1"  # first fake artist
+W1 = "CC09"  # first fake artwork
 U1 = "33333333-3333-4333-8333-333333333333"  # fake user
 HASH = "$2b$12$abcdefghijklmnopqrstuuMadeUpHashForTestsOnly0123456789a"
 WHEN = datetime(2025, 3, 1, 9, 30)  # Prisma keeps UTC with no zone
 
 
 def seed(conn):
-    """Made-up rows: 3 artists and 31 artworks, as in the real database."""
+    """Made-up rows: 3 artists and 31 artworks, as in the real database.
+
+    Sizes are in mm, as in the live "heightCm"/"widthCm" columns.
+    """
     q = conn.execute
     for i, artist in enumerate([A1, None, None]):
         q('INSERT INTO "Artist" ("id","name","bio","about","nationality","birthYear","deathYear",'
@@ -32,7 +37,7 @@ def seed(conn):
     q('INSERT INTO "Artwork" ("id","title","imageUrl","medium","category","mounting","heightCm",'
       '"widthCm","price","artistId","additionalTags","createdAt") VALUES '
       "(%s, 'Work 0', 'https://res.cloudinary.com/demo/w0.jpg', 'Paper', 'Calligraphy', 'Scroll',"
-      " 130, 60, 1200, %s, NULL, %s)", (W1, A1, WHEN))
+      " 1300, 600, 1200, %s, NULL, %s)", (W1, A1, WHEN))
     for i in range(1, 31):
         q('INSERT INTO "Artwork" ("id","title","imageUrl","artistId","additionalTags") VALUES '
           "(gen_random_uuid()::text, %s, %s, %s, ARRAY['ink'])",
@@ -99,7 +104,7 @@ def test_artwork_fields_and_data_rights(old_url, new_url):
     copy_all(old_url, new_url)
     row = fetch(new_url, "SELECT artist_id::text, title_en, medium, category, mounting, tags,"
                 " source, usage_rights, height_cm, width_cm FROM artworks WHERE id = %s", (W1,))
-    # Sizes copied as-is (cm, height x width); NULL tags become an empty list.
+    # Sizes 1300 x 600 mm become 130 x 60 cm; NULL tags become an empty list.
     assert row == [(A1, "Work 0", "Paper", "Calligraphy", "Scroll", [], "marketplace",
                     "display", 130, 60)]
 
@@ -156,12 +161,40 @@ def test_unsized_works_stay_unsized(old_url, new_url):
     assert rows == [(30,)]
 
 
-def test_odd_sizes_are_copied_unchanged(old_url, new_url):
+def test_odd_sizes_are_only_converted_to_cm(old_url, new_url):
     with psycopg.connect(old_url) as conn:
-        conn.execute('UPDATE "Artwork" SET "heightCm" = 3, "widthCm" = 1500 WHERE "id" = %s', (W1,))
+        conn.execute('UPDATE "Artwork" SET "heightCm" = 30, "widthCm" = 15000 WHERE "id" = %s',
+                     (W1,))
     copy_all(old_url, new_url)
     assert fetch(new_url, "SELECT height_cm, width_cm FROM artworks WHERE id = %s",
                  (W1,)) == [(3, 1500)]
+
+
+# Chunk 7: old IDs kept, sizes divided by 10 (mm to cm).
+
+def test_old_ids_are_kept_and_still_linked(old_url, new_url):
+    copy_all(old_url, new_url)
+    assert fetch(new_url, "SELECT id, artist_id FROM artworks WHERE id = 'CC09'") == [
+        ("CC09", "1")]
+    assert fetch(new_url, "SELECT artwork_id FROM artwork_images WHERE artwork_id = 'CC09'"
+                 " UNION ALL SELECT artwork_id FROM listings"
+                 " UNION ALL SELECT artwork_id FROM artwork_enquiries") == [
+        ("CC09",), ("CC09",), ("CC09",)]
+    assert fetch(new_url, "SELECT id FROM public_artworks WHERE id = 'CC09'") == [("CC09",)]
+    # Every old ID arrives unchanged.
+    old_ids = sorted(fetch(old_url, 'SELECT "id" FROM "Artwork"'))
+    assert sorted(fetch(new_url, "SELECT id FROM artworks")) == old_ids
+
+
+def test_mm_sizes_become_cm(old_url, new_url):
+    # The live CC09 is 1,360 mm high: 136 cm, a normal size, so not reported.
+    with psycopg.connect(old_url) as conn:
+        conn.execute('UPDATE "Artwork" SET "heightCm" = 1360, "widthCm" = 345.5 WHERE "id" = %s',
+                     (W1,))
+    assert [p for p in report_problems(old_url) if p[0] == W1] == []
+    copy_all(old_url, new_url)
+    assert fetch(new_url, "SELECT height_cm, width_cm FROM artworks WHERE id = %s",
+                 (W1,)) == [(Decimal("136.00"), Decimal("34.55"))]
 
 
 def test_priced_work_gets_one_sgd_listing_from_kee_meng_cheng(old_url, new_url):
@@ -181,19 +214,19 @@ def test_unpriced_works_get_no_listing(old_url, new_url):
 
 def test_report_lists_missing_and_implausible_values(old_url):
     with psycopg.connect(old_url) as conn:
-        conn.execute('UPDATE "Artwork" SET "heightCm" = 4.5, "widthCm" = 1000.5, "price" = 0'
+        conn.execute('UPDATE "Artwork" SET "heightCm" = 45, "widthCm" = 10005, "price" = 0'
                      ' WHERE "id" = %s', (W1,))
         w1 = conn.execute('SELECT "id" FROM "Artwork" WHERE "title" = \'Work 1\'').fetchone()[0]
-        conn.execute('UPDATE "Artwork" SET "heightCm" = 68.125, "widthCm" = 34, "price" = 800'
+        conn.execute('UPDATE "Artwork" SET "heightCm" = 681.25, "widthCm" = 340, "price" = 800'
                      ' WHERE "id" = %s', (w1,))
     problems = report_problems(old_url)
     assert [p for p in problems if p[0] == W1] == [
-        (W1, "Work 0", "height 4.5 cm is outside 5-1,000 cm"),
-        (W1, "Work 0", "width 1000.5 cm is outside 5-1,000 cm"),
+        (W1, "Work 0", "height 4.5 cm (from 45 mm) is outside 5-1,000 cm"),
+        (W1, "Work 0", "width 1000.5 cm (from 10005 mm) is outside 5-1,000 cm"),
         (W1, "Work 0", "price 0 SGD is zero or below"),
     ]
     assert [p for p in problems if p[0] == w1] == [
-        (w1, "Work 1", "height 68.125 cm will be kept to 2 decimals")]
+        (w1, "Work 1", "height 68.125 cm (from 681.25 mm) will be kept to 2 decimals")]
     # The other 29 works have no size and no price.
     assert len(problems) == 3 + 1 + 29 * 3
     assert ("no price (copied unpriced, no listing)" in
@@ -202,7 +235,7 @@ def test_report_lists_missing_and_implausible_values(old_url):
 
 def test_report_is_empty_when_every_work_is_sized_and_priced(old_url):
     with psycopg.connect(old_url) as conn:
-        conn.execute('UPDATE "Artwork" SET "heightCm" = 100, "widthCm" = 40, "price" = 500')
+        conn.execute('UPDATE "Artwork" SET "heightCm" = 1000, "widthCm" = 400, "price" = 500')
     assert report_problems(old_url) == []
 
 
@@ -218,7 +251,8 @@ def test_size_the_new_database_rejects_stops_the_copy(old_url, new_url):
     # report names the work so Umesh can fix it by hand in the old database.
     with psycopg.connect(old_url) as conn:
         conn.execute('UPDATE "Artwork" SET "heightCm" = 0 WHERE "id" = %s', (W1,))
-    assert (W1, "Work 0", "height 0 cm is outside 5-1,000 cm") in report_problems(old_url)
+    assert ((W1, "Work 0", "height 0 cm (from 0 mm) is outside 5-1,000 cm")
+            in report_problems(old_url))
     with pytest.raises(psycopg.errors.CheckViolation):
         copy_all(old_url, new_url)
     for table in ("artworks", "sellers", "listings"):
