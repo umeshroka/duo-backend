@@ -67,7 +67,10 @@ def build_email(kind: str, enquiry_id: str, item: str, visitor: dict, body: dict
 
 def send_email(email: dict, enquiry_id: str) -> None:
     """Send one email through Resend. Problems are logged, never raised."""
-    missing = [name for name in SETTINGS if not os.environ.get(name)]
+    # strip() removes spaces and line breaks from both ends. One pasted after the
+    # key would make httpx refuse the request and write the whole key in the log.
+    settings = {name: os.environ.get(name, "").strip() for name in SETTINGS}
+    missing = [name for name, value in settings.items() if not value]
     if missing:
         logger.warning("No email for enquiry %s: %s not set", enquiry_id, ", ".join(missing))
         return
@@ -75,12 +78,12 @@ def send_email(email: dict, enquiry_id: str) -> None:
         response = httpx.post(
             RESEND_URL,
             headers={
-                "Authorization": f"Bearer {os.environ['RESEND_API_KEY']}",
+                "Authorization": f"Bearer {settings['RESEND_API_KEY']}",
                 "User-Agent": "duo-api/0.1",  # Resend refuses requests without one
             },
             json={
-                "from": os.environ["ENQUIRY_EMAIL_FROM"],
-                "to": [os.environ["ENQUIRY_EMAIL_TO"]],
+                "from": settings["ENQUIRY_EMAIL_FROM"],
+                "to": [settings["ENQUIRY_EMAIL_TO"]],
                 **email,
             },
             timeout=TIMEOUT,

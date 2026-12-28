@@ -130,6 +130,27 @@ def test_a_missing_setting_sends_nothing_and_says_which(resend, monkeypatch, cap
     assert f"No email for enquiry e1: {name} not set" in caplog.text
 
 
+@pytest.mark.parametrize("extra", [" ", "\n"])
+def test_a_stray_space_or_line_break_after_a_setting_is_removed(resend, monkeypatch, extra):
+    monkeypatch.setenv("RESEND_API_KEY", "made-up-key" + extra)
+    monkeypatch.setenv("ENQUIRY_EMAIL_FROM", "Duo <from@example.com>" + extra)
+    monkeypatch.setenv("ENQUIRY_EMAIL_TO", "to@example.com" + extra)
+    notify.send_email({"subject": "s", "text": "t"}, "e1")
+    [call] = resend.calls
+    assert call["headers"]["Authorization"] == "Bearer made-up-key"
+    assert call["json"]["from"] == "Duo <from@example.com>"
+    assert call["json"]["to"] == ["to@example.com"]
+
+
+@pytest.mark.parametrize("name", notify.SETTINGS)
+def test_a_setting_with_only_spaces_counts_as_not_set(resend, monkeypatch, caplog, name):
+    monkeypatch.setenv(name, "   ")
+    with caplog.at_level(logging.WARNING):
+        notify.send_email({"subject": "s", "text": "t"}, "e1")
+    assert resend.calls == []
+    assert f"No email for enquiry e1: {name} not set" in caplog.text
+
+
 def test_subject_is_one_short_line():
     body = {"subject": "Hello\r\nBcc: someone@example.com " + "x" * 500, "message": "m"}
     subject = notify.build_email("artwork", "e1", "A work", VISITOR, body)["subject"]
