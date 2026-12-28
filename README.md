@@ -2,7 +2,7 @@
 
 ## Description
 
-Duo is a platform for exploring and learning about traditional Chinese calligraphy and paintings. This MVP backend provides the API for browsing artworks, artists, masterclasses, and professional services along with enquiry functionality and AI-powered artwork generation in traditional Chinese styles.
+Duo is a platform for exploring and learning about traditional Chinese calligraphy and paintings. This MVP backend provides the API for browsing artworks, artists, masterclasses, and professional services along with enquiry functionality.
 
 ## API Endpoints
 
@@ -39,9 +39,6 @@ Duo is a platform for exploring and learning about traditional Chinese calligrap
 - `POST /service-enquiries`: Create a new enquiry about a service
 - `POST /masterclass-enquiries`: Create a new enquiry about a masterclass
 
-### AI Artwork Generation (Protected Routes)
-- `POST /playground/generate`: Generate new AI artwork based on specified parameters
-
 ## Front-end Github Repo 
 
 - Front-end GitHub repo link : https://github.com/umeshroka/duo-frontend
@@ -59,7 +56,7 @@ Duo is a platform for exploring and learning about traditional Chinese calligrap
 - Services
 - Editorials
 - Enquiries (Artwork, Service, Masterclass)
-- AI-generated Artworks
+- AI-generated Artworks (left over from the removed AI Playground; nothing adds to it any more)
 
 
 
