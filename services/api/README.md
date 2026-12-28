@@ -6,6 +6,7 @@ login tokens that work exactly like Express, in `app/security.py`), the database
 connection (`app/db.py`), and the first endpoints, answering exactly like Express
 (same requests, answers, messages and status codes):
 
+- `GET /`, the text "Duo API is running!" (`app/main.py`)
 - `POST /auth/sign-up`, `POST /auth/sign-in` (`app/routers/auth.py`)
 - `GET`, `PUT`, `DELETE /users/profile`, with a login token (`app/routers/users.py`)
 - `GET /artists`, `/artists/featured`, `/artists/{id}` (`app/routers/artists.py`)
@@ -36,6 +37,39 @@ uvicorn app.main:app --reload --port 8000
 
 Then open http://localhost:8000/health (should show `{"status":"ok"}`) or
 http://localhost:8000/docs for the interactive list of endpoints.
+
+## Try the current website against this API
+
+This runs the website from `duo-frontend` on your computer, talking to this API instead of
+Express. Nothing on the live site changes.
+
+1. Point this API at a migrated local or test database (never the live one), set a made-up
+   `JWT_SECRET`, and start it. In the terminal where you activated `.venv`:
+
+   ```
+   export DATABASE_URL=<your local or test database address>
+   export JWT_SECRET=any-made-up-text-of-32-characters-or-more
+   uvicorn app.main:app --reload --port 8000
+   ```
+
+   (Windows PowerShell: `$env:DATABASE_URL="..."` instead of `export DATABASE_URL=...`.)
+2. In the `duo-frontend` folder, make a file named `.env.local` (git ignores it) with this
+   one line, with no slash at the end:
+
+   ```
+   VITE_BACK_END_SERVER_URL=http://localhost:8000
+   ```
+
+3. Still in `duo-frontend`, run `npm install`, then `npm run dev`, and open the address it
+   prints (usually http://localhost:5173). Restart it whenever you change `.env.local`.
+4. Browse every page, sign up, edit the profile and send an enquiry. The AI Playground page
+   will not work: it is being removed, so this API does not have it.
+
+To go back, delete `.env.local` and restart `npm run dev`. A login token made with one
+`JWT_SECRET` is refused by an API using another, so sign out and in again after switching.
+
+The API answers pages from any web address (CORS), as Express does. The fields each page
+reads are listed and checked in `tests/test_frontend.py`.
 
 ## Settings
 
