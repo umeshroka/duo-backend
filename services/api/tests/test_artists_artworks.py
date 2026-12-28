@@ -197,6 +197,42 @@ def test_no_featured_artist_is_404(api, db):
     assert (response.status_code, response.json()) == (404, {"error": "No featured artist found"})
 
 
+def test_artist_list_leaves_out_artists_with_no_work_on_display(api, db):
+    # Artist 2 has no works at all to begin with.
+    assert [artist["id"] for artist in api.get("/artists").json()] == ["1"]
+    add_work(db, "SECRET", artist="2", rights="training_only")
+    db.commit()
+    assert [artist["id"] for artist in api.get("/artists").json()] == ["1"]
+    # One display work is enough, and two do not list the artist twice.
+    add_work(db, "CC10", artist="2")
+    add_work(db, "CC11", artist="2")
+    db.commit()
+    assert [artist["id"] for artist in api.get("/artists").json()] == ["1", "2"]
+
+
+def test_artist_list_is_empty_when_no_work_is_on_display(api, db):
+    db.execute("UPDATE artworks SET usage_rights = 'training_only'")
+    db.commit()
+    response = api.get("/artists")
+    assert (response.status_code, response.json()) == (200, [])
+
+
+def test_featured_artist_skips_one_with_no_work_on_display(api, db):
+    # Artist 1 is older, so would be chosen if their only work were on display.
+    db.execute("UPDATE artists SET is_featured = true")
+    db.execute("UPDATE artworks SET usage_rights = 'training_only'")
+    add_work(db, "CC10", artist="2")
+    db.commit()
+    assert api.get("/artists/featured").json()["id"] == "2"
+
+
+def test_featured_artist_with_no_work_on_display_is_404(api, db):
+    db.execute("UPDATE artworks SET usage_rights = 'training_only'")
+    db.commit()
+    response = api.get("/artists/featured")
+    assert (response.status_code, response.json()) == (404, {"error": "No featured artist found"})
+
+
 def test_artist_by_id_has_all_works_and_press_articles(api, db):
     add_work(db, "CC10")
     db.execute(
