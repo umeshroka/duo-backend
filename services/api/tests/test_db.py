@@ -79,6 +79,7 @@ def test_api_methods_per_address(client):
     spec = client.get("/openapi.json").json()
     methods = {path: set(ops) for path, ops in spec["paths"].items()}
     assert methods == {
+        "/": {"get"},
         "/health": {"get"},
         "/auth/sign-up": {"post"},
         "/auth/sign-in": {"post"},

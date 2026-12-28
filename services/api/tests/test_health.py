@@ -7,6 +7,12 @@ def test_health_says_ok(client):
     assert response.json() == {"status": "ok"}
 
 
+def test_root_shows_the_express_text(client):
+    response = client.get("/")
+    assert (response.status_code, response.text) == (200, "Duo API is running!")
+    assert response.headers["content-type"] == "text/html; charset=utf-8"
+
+
 def test_health_is_json(client):
     response = client.get("/health")
     assert response.headers["content-type"] == "application/json"
@@ -29,7 +35,7 @@ def test_api_description_lists_every_address(client):
     spec = response.json()
     assert spec["info"]["title"] == "Duo API"
     assert set(spec["paths"]) == {
-        "/health", "/auth/sign-up", "/auth/sign-in", "/users/profile",
+        "/", "/health", "/auth/sign-up", "/auth/sign-in", "/users/profile",
         "/artists", "/artists/featured", "/artists/{artist_id}",
         "/artworks", "/artworks/{artwork_id}",
         "/editorials", "/editorials/{editorial_id}", "/masterclasses", "/services",
