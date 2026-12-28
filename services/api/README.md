@@ -13,11 +13,13 @@ connection (`app/db.py`), and the first endpoints, answering exactly like Expres
 - `GET /editorials`, `/editorials/{id}` (`app/routers/editorials.py`)
 - `GET /masterclasses` (`app/routers/masterclasses.py`)
 - `GET /services` (`app/routers/services.py`)
+- `POST /artwork-enquiries`, `/service-enquiries`, `/masterclass-enquiries`, with a login
+  token (`app/routers/enquiries.py`)
 
 Artists and artworks are rebuilt from the new tables under today's field names
 (`app/catalogue.py`). Only works and images cleared for display are ever served.
 
-The enquiry endpoints follow in later chunks.
+The email to Umesh on every enquiry follows in a later chunk.
 
 ## Run it locally (port 8000, so it does not clash with Express on 3000)
 

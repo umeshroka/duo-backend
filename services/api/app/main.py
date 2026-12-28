@@ -4,8 +4,9 @@ Run it from services/api with:
     uvicorn app.main:app --reload --port 8000
 
 A health check, sign-up and sign-in, the user profile, artists, artworks,
-editorials, masterclasses and services so far; the enquiry endpoints arrive in
-later P0-6 chunks. The database connection is in app/db.py.
+editorials, masterclasses, services and the three enquiry forms. The email on
+every enquiry arrives in a later P0-6 chunk. The database connection is in
+app/db.py.
 """
 
 from contextlib import asynccontextmanager
@@ -14,7 +15,16 @@ from fastapi import FastAPI
 
 from app.db import close_pool
 from app.errors import add_error_handlers
-from app.routers import artists, artworks, auth, editorials, masterclasses, services, users
+from app.routers import (
+    artists,
+    artworks,
+    auth,
+    editorials,
+    enquiries,
+    masterclasses,
+    services,
+    users,
+)
 
 
 @asynccontextmanager
@@ -43,6 +53,8 @@ app.include_router(artworks.router)
 app.include_router(editorials.router)
 app.include_router(masterclasses.router)
 app.include_router(services.router)
+# Enquiries from signed-in visitors (/artwork-enquiries and the other two).
+app.include_router(enquiries.router)
 
 
 @app.get("/health")
