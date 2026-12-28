@@ -59,4 +59,4 @@ Both services deploy to Railway from this repo. One Supabase Postgres database (
 - Auth: JWT (7-day expiry) with payload `{ userId, email, firstName, lastName, phoneNumber }`; bcrypt with 12 salt rounds. **The FastAPI port must keep existing passwords valid** (verify bcrypt hashes) and accept the same token shape until the front end changes.
 - Models: User, Artist, Artwork, Editorial, Masterclass, Service, MediaArticle, enquiry models (artwork, service, masterclass). UUID primary keys.
 - `services/huggingfaceService.js` and `controllers/playground.js` (AI image generation) are **being removed**; do not extend them.
-- Planned addition: email notification to Umesh on every enquiry.
+- Email to Umesh on every enquiry: built in the FastAPI service only (`services/api/app/notify.py`), not in Express.

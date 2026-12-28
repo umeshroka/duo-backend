@@ -4,9 +4,8 @@ Run it from services/api with:
     uvicorn app.main:app --reload --port 8000
 
 A health check, sign-up and sign-in, the user profile, artists, artworks,
-editorials, masterclasses, services and the three enquiry forms. The email on
-every enquiry arrives in a later P0-6 chunk. The database connection is in
-app/db.py.
+editorials, masterclasses, services and the three enquiry forms, which also
+email Umesh (app/notify.py). The database connection is in app/db.py.
 """
 
 from contextlib import asynccontextmanager

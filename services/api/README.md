@@ -19,7 +19,9 @@ connection (`app/db.py`), and the first endpoints, answering exactly like Expres
 Artists and artworks are rebuilt from the new tables under today's field names
 (`app/catalogue.py`). Only works and images cleared for display are ever served.
 
-The email to Umesh on every enquiry follows in a later chunk.
+Every saved enquiry is also emailed to Umesh through Resend (`app/notify.py`), after the
+visitor has their answer. If the email fails, the enquiry is still saved and the log says
+which one.
 
 ## Run it locally (port 8000, so it does not clash with Express on 3000)
 
@@ -43,6 +45,10 @@ http://localhost:8000/docs for the interactive list of endpoints.
 - `DATABASE_URL`: the Postgres address (Supabase in production). Read the first time an
   endpoint needs the database, so the health check runs without it. Locally, point it at
   a local database you migrated with `python db/migrate.py <database-url>`; never commit it.
+- `RESEND_API_KEY`, `ENQUIRY_EMAIL_FROM`, `ENQUIRY_EMAIL_TO`: the Resend key, the sender
+  (an address on a domain verified in Resend) and the inbox that receives enquiries. While
+  any is missing, enquiries are saved as usual, no email is sent and a warning is logged.
+  Never commit the key.
 
 ## Run the tests
 
@@ -56,4 +62,4 @@ pytest
 ```
 
 Login tests use a made-up secret, plus a password hash and tokens made by the Express
-libraries with made-up values.
+libraries with made-up values. Emails go to a fake sender; no test sends a real one.
