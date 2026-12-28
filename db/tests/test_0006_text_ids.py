@@ -130,7 +130,9 @@ def test_existing_uuid_rows_keep_their_ids(tmp_path):
                 "INSERT INTO artworks (artist_id, title_en, source, usage_rights)"
                 " VALUES (%s, 'W', 'test', 'display') RETURNING id::text",
                 (artist,)).fetchone()[0]
-        assert apply_migrations(url) == ["0006_text_ids.sql"]
+        # 0006 runs, then every migration added since.
+        assert apply_migrations(url) == [
+            p.name for p in migration_files() if p.name >= "0006"]
         with psycopg.connect(url) as conn:
             row = conn.execute("SELECT id, artist_id FROM public_artworks").fetchone()
     assert row == (work, artist)
