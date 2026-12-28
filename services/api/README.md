@@ -19,6 +19,8 @@ connection (`app/db.py`), and the first endpoints, answering exactly like Expres
 
 Artists and artworks are rebuilt from the new tables under today's field names
 (`app/catalogue.py`). Only works and images cleared for display are ever served.
+`/artists` and `/artists/featured` show only artists with at least one work on display, a
+deliberate difference from Express.
 
 Every saved enquiry is also emailed to Umesh through Resend (`app/notify.py`), after the
 visitor has their answer. If the email fails, the enquiry is still saved and the log says

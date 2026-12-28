@@ -1,6 +1,9 @@
 """GET /artists, /artists/featured and /artists/{id}, answering like controllers/artists.js.
 
 Lists come oldest first (Express sets no order, so the database chose one).
+
+Different from Express on purpose (Umesh, 28 Dec 2026): /artists and
+/artists/featured show only artists with at least one work on display.
 """
 
 from fastapi import APIRouter, HTTPException
@@ -18,6 +21,10 @@ from app.errors import express_catch
 
 router = APIRouter(prefix="/artists")
 
+# True for an artist with at least one work on display. The public_artworks view
+# leaves out training_only works, so an artist with only those does not count.
+HAS_WORK_ON_DISPLAY = "EXISTS (SELECT 1 FROM public_artworks w WHERE w.artist_id = artists.id)"
+
 
 # Must stay above /{artist_id}, or "featured" would be read as an artist's ID.
 @router.get("/featured")
@@ -25,7 +32,7 @@ def get_featured_artist(conn: DbConnection):
     with express_catch("Failed to fetch featured artist"):
         row = conn.execute(
             f"SELECT {ARTIST_COLUMNS} FROM artists WHERE is_featured"
-            " ORDER BY created_at, id LIMIT 1"
+            f" AND {HAS_WORK_ON_DISPLAY} ORDER BY created_at, id LIMIT 1"
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="No featured artist found")
@@ -36,7 +43,8 @@ def get_featured_artist(conn: DbConnection):
 def list_artists(conn: DbConnection):
     with express_catch("Failed to fetch artists"):
         rows = conn.execute(
-            f"SELECT {ARTIST_COLUMNS} FROM artists ORDER BY created_at, id"
+            f"SELECT {ARTIST_COLUMNS} FROM artists WHERE {HAS_WORK_ON_DISPLAY}"
+            " ORDER BY created_at, id"
         ).fetchall()
         return with_featured_work(conn, rows)
 
