@@ -3,9 +3,9 @@
 Run it from services/api with:
     uvicorn app.main:app --reload --port 8000
 
-A health check, sign-up and sign-in, the user profile, artists and artworks
-so far; the other marketplace endpoints arrive in later P0-6 chunks. The database
-connection is in app/db.py.
+A health check, sign-up and sign-in, the user profile, artists, artworks,
+editorials, masterclasses and services so far; the enquiry endpoints arrive in
+later P0-6 chunks. The database connection is in app/db.py.
 """
 
 from contextlib import asynccontextmanager
@@ -14,7 +14,7 @@ from fastapi import FastAPI
 
 from app.db import close_pool
 from app.errors import add_error_handlers
-from app.routers import artists, artworks, auth, users
+from app.routers import artists, artworks, auth, editorials, masterclasses, services, users
 
 
 @asynccontextmanager
@@ -39,6 +39,10 @@ app.include_router(users.router)
 # The public catalogue (/artists/... and /artworks/...).
 app.include_router(artists.router)
 app.include_router(artworks.router)
+# Articles, classes and services the website lists.
+app.include_router(editorials.router)
+app.include_router(masterclasses.router)
+app.include_router(services.router)
 
 
 @app.get("/health")

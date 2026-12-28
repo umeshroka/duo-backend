@@ -10,11 +10,14 @@ connection (`app/db.py`), and the first endpoints, answering exactly like Expres
 - `GET`, `PUT`, `DELETE /users/profile`, with a login token (`app/routers/users.py`)
 - `GET /artists`, `/artists/featured`, `/artists/{id}` (`app/routers/artists.py`)
 - `GET /artworks`, `/artworks/{id}` (`app/routers/artworks.py`)
+- `GET /editorials`, `/editorials/{id}` (`app/routers/editorials.py`)
+- `GET /masterclasses` (`app/routers/masterclasses.py`)
+- `GET /services` (`app/routers/services.py`)
 
 Artists and artworks are rebuilt from the new tables under today's field names
 (`app/catalogue.py`). Only works and images cleared for display are ever served.
 
-The other endpoints follow in later chunks.
+The enquiry endpoints follow in later chunks.
 
 ## Run it locally (port 8000, so it does not clash with Express on 3000)
 

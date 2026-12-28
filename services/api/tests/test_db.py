@@ -88,6 +88,10 @@ def test_api_methods_per_address(client):
         "/artists/{artist_id}": {"get"},
         "/artworks": {"get"},
         "/artworks/{artwork_id}": {"get"},
+        "/editorials": {"get"},
+        "/editorials/{editorial_id}": {"get"},
+        "/masterclasses": {"get"},
+        "/services": {"get"},
     }
 
 
