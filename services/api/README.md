@@ -8,6 +8,11 @@ connection (`app/db.py`), and the first endpoints, answering exactly like Expres
 
 - `POST /auth/sign-up`, `POST /auth/sign-in` (`app/routers/auth.py`)
 - `GET`, `PUT`, `DELETE /users/profile`, with a login token (`app/routers/users.py`)
+- `GET /artists`, `/artists/featured`, `/artists/{id}` (`app/routers/artists.py`)
+- `GET /artworks`, `/artworks/{id}` (`app/routers/artworks.py`)
+
+Artists and artworks are rebuilt from the new tables under today's field names
+(`app/catalogue.py`). Only works and images cleared for display are ever served.
 
 The other endpoints follow in later chunks.
 

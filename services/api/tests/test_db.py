@@ -74,7 +74,8 @@ def test_health_check_needs_no_database(client, monkeypatch):
 
 
 def test_api_methods_per_address(client):
-    # The database-free addresses stay /health; P0-6 chunk 3 added auth and profile.
+    # The database-free addresses stay /health; P0-6 chunk 3 added auth and profile,
+    # chunk 4 the public catalogue.
     spec = client.get("/openapi.json").json()
     methods = {path: set(ops) for path, ops in spec["paths"].items()}
     assert methods == {
@@ -82,6 +83,11 @@ def test_api_methods_per_address(client):
         "/auth/sign-up": {"post"},
         "/auth/sign-in": {"post"},
         "/users/profile": {"get", "put", "delete"},
+        "/artists": {"get"},
+        "/artists/featured": {"get"},
+        "/artists/{artist_id}": {"get"},
+        "/artworks": {"get"},
+        "/artworks/{artwork_id}": {"get"},
     }
 
 

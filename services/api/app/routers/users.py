@@ -6,12 +6,11 @@ last, so the token is checked before a database connection is taken, as in
 Express (a bad token gets 401 even if the database is down).
 """
 
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 
 from app.body import is_truthy, json_body
+from app.dates import js_date
 from app.db import DbConnection
 from app.errors import express_catch
 from app.security import current_user
@@ -20,12 +19,6 @@ router = APIRouter(prefix="/users")
 
 # The fields PUT may change, as {website name: database column}.
 EDITABLE = {"firstName": "first_name", "lastName": "last_name", "phoneNumber": "phone_number"}
-
-
-def js_date(value: datetime) -> str:
-    """A date as JavaScript writes it in JSON: UTC, milliseconds, ending in Z."""
-    utc = value.astimezone(timezone.utc)
-    return utc.strftime("%Y-%m-%dT%H:%M:%S.") + f"{utc.microsecond // 1000:03d}Z"
 
 
 def _profile(row: dict) -> dict:
