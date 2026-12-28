@@ -5,15 +5,17 @@ masterclassEnquiry.js, with the checks in the same order. Every address needs a
 valid login token, and the enquiry is saved under that signed-in user.
 
 Works with no price or no listing can be enquired about too: the price is
-never looked at here. The email to Umesh on every enquiry is P0-6 chunk 7.
+never looked at here. Every saved enquiry is also emailed to Umesh
+(app/notify.py), after the visitor has their answer.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from psycopg import Connection, sql
 
 from app.body import is_truthy, json_body
 from app.db import DbConnection
 from app.errors import express_catch
+from app.notify import build_email, send_email
 from app.security import current_user
 
 router = APIRouter()
@@ -27,13 +29,15 @@ def _check_filled_in(body: dict, fields: list[str], message: str) -> None:
         raise HTTPException(status_code=400, detail=message)
 
 
-def _check_exists(conn: Connection, table: str, row_id, name: str) -> None:
-    """Answer 404 if the table has no row with this ID."""
+def _find(conn: Connection, table: str, row_id, name: str) -> dict:
+    """The row with this ID, or a 404 answer if the table has none."""
     if not isinstance(row_id, str):
         raise ValueError("the ID must be text")  # Prisma refuses it too: a 500
-    query = sql.SQL("SELECT 1 FROM {} WHERE id = %s").format(sql.Identifier(table))
-    if conn.execute(query, (row_id,)).fetchone() is None:
+    query = sql.SQL("SELECT * FROM {} WHERE id = %s").format(sql.Identifier(table))
+    row = conn.execute(query, (row_id,)).fetchone()
+    if row is None:
         raise HTTPException(status_code=404, detail=f"{name} not found")
+    return row
 
 
 def _save(conn: Connection, table: str, user: dict, body: dict, extra: dict) -> str:
@@ -55,6 +59,25 @@ def _save(conn: Connection, table: str, user: dict, body: dict, extra: dict) -> 
     return conn.execute(query, list(row.values())).fetchone()["id"]
 
 
+def _email_umesh(
+    tasks: BackgroundTasks,
+    conn: Connection,
+    user: dict,
+    kind: str,
+    enquiry_id: str,
+    item: str,
+    body: dict,
+) -> None:
+    """Line up the email about a saved enquiry; it is sent after the answer goes out."""
+    # The visitor's details come from the database, since a login token can be
+    # up to 7 days old and hold an email they have since changed.
+    visitor = conn.execute(
+        "SELECT email, first_name, last_name, phone_number FROM users WHERE id = %s",
+        (str(user["userId"]),),
+    ).fetchone()
+    tasks.add_task(send_email, build_email(kind, enquiry_id, item, visitor, body), enquiry_id)
+
+
 def _submitted(kind: str, enquiry_id: str) -> dict:
     return {
         "success": True,
@@ -67,7 +90,11 @@ def _submitted(kind: str, enquiry_id: str) -> dict:
 # database connection is taken, as in Express.
 @router.post("/artwork-enquiries", status_code=201)
 def create_artwork_enquiry(
-    *, user: dict = Depends(current_user), body: dict = Depends(json_body), conn: DbConnection
+    *,
+    user: dict = Depends(current_user),
+    body: dict = Depends(json_body),
+    conn: DbConnection,
+    tasks: BackgroundTasks,
 ):
     with express_catch("Failed to create artwork enquiry"):
         _check_filled_in(
@@ -78,14 +105,21 @@ def create_artwork_enquiry(
         artwork_id = body["artworkId"]
         # public_artworks hides training_only works, so those answer 404 like
         # they do on GET /artworks/{id}.
-        _check_exists(conn, "public_artworks", artwork_id, "Artwork")
+        work = _find(conn, "public_artworks", artwork_id, "Artwork")
         enquiry_id = _save(conn, "artwork_enquiries", user, body, {"artwork_id": artwork_id})
+        title = work["title_en"] or work["title_zh"] or "Untitled"
+        item = f"{title} (artwork {artwork_id})"
+        _email_umesh(tasks, conn, user, "artwork", enquiry_id, item, body)
         return _submitted("artwork", enquiry_id)
 
 
 @router.post("/service-enquiries", status_code=201)
 def create_service_enquiry(
-    *, user: dict = Depends(current_user), body: dict = Depends(json_body), conn: DbConnection
+    *,
+    user: dict = Depends(current_user),
+    body: dict = Depends(json_body),
+    conn: DbConnection,
+    tasks: BackgroundTasks,
 ):
     with express_catch("Failed to create service enquiry"):
         _check_filled_in(
@@ -94,14 +128,19 @@ def create_service_enquiry(
             "Subject, message, and service ID are required",
         )
         service_id = body["serviceId"]
-        _check_exists(conn, "services", service_id, "Service")
+        service = _find(conn, "services", service_id, "Service")
         enquiry_id = _save(conn, "service_enquiries", user, body, {"service_id": service_id})
+        _email_umesh(tasks, conn, user, "service", enquiry_id, service["title"], body)
         return _submitted("service", enquiry_id)
 
 
 @router.post("/masterclass-enquiries", status_code=201)
 def create_masterclass_enquiry(
-    *, user: dict = Depends(current_user), body: dict = Depends(json_body), conn: DbConnection
+    *,
+    user: dict = Depends(current_user),
+    body: dict = Depends(json_body),
+    conn: DbConnection,
+    tasks: BackgroundTasks,
 ):
     with express_catch("Failed to create masterclass enquiry"):
         _check_filled_in(
@@ -110,7 +149,7 @@ def create_masterclass_enquiry(
             "Subject, message, masterclass ID, and selected type are required",
         )
         masterclass_id, selected_type = body["masterclassId"], body["selectedType"]
-        _check_exists(conn, "masterclasses", masterclass_id, "Masterclass")
+        masterclass = _find(conn, "masterclasses", masterclass_id, "Masterclass")
         if selected_type not in MASTERCLASS_TYPES:
             raise HTTPException(
                 status_code=400,
@@ -123,4 +162,5 @@ def create_masterclass_enquiry(
             body,
             {"masterclass_id": masterclass_id, "selected_type": selected_type},
         )
+        _email_umesh(tasks, conn, user, "masterclass", enquiry_id, masterclass["title"], body)
         return _submitted("masterclass", enquiry_id)

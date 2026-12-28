@@ -19,6 +19,7 @@ from psycopg.rows import dict_row
 
 from app import db as app_db
 from app.main import app
+from app.notify import SETTINGS
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "db"))
@@ -33,6 +34,13 @@ def _url_for(dbname: str) -> str:
     info = psycopg.conninfo.conninfo_to_dict(ADMIN_URL)
     info["dbname"] = dbname
     return psycopg.conninfo.make_conninfo(**info)
+
+
+@pytest.fixture(autouse=True)
+def no_real_email(monkeypatch):
+    """Runs for every test: clears the email settings, so no test can send a real email."""
+    for name in SETTINGS:
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture
