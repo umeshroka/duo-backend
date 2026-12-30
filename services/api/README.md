@@ -64,8 +64,7 @@ Express. Nothing on the live site changes.
 
 3. Still in `duo-frontend`, run `npm install`, then `npm run dev`, and open the address it
    prints (usually http://localhost:5173). Restart it whenever you change `.env.local`.
-4. Browse every page, sign up, edit the profile and send an enquiry. The AI Playground page
-   will not work: it is being removed, so this API does not have it.
+4. Browse every page, sign up, edit the profile and send an enquiry.
 
 To go back, delete `.env.local` and restart `npm run dev`. A login token made with one
 `JWT_SECRET` is refused by an API using another, so sign out and in again after switching.

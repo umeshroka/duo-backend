@@ -58,5 +58,5 @@ Both services deploy to Railway from this repo. One Supabase Postgres database (
 - `server.js` entry point; `controllers/` one router per resource using `lib/prisma.js` directly; `middleware/verify-token.js` JWT check.
 - Auth: JWT (7-day expiry) with payload `{ userId, email, firstName, lastName, phoneNumber }`; bcrypt with 12 salt rounds. **The FastAPI port must keep existing passwords valid** (verify bcrypt hashes) and accept the same token shape until the front end changes.
 - Models: User, Artist, Artwork, Editorial, Masterclass, Service, MediaArticle, enquiry models (artwork, service, masterclass). UUID primary keys.
-- `services/huggingfaceService.js` and `controllers/playground.js` (AI image generation) are **being removed**; do not extend them.
+- The AI Playground (AI image generation) has been removed; do not bring it back. Its old `AiArtwork` table stays in the database, and deleting an account still clears that user's rows from it.
 - Email to Umesh on every enquiry: built in the FastAPI service only (`services/api/app/notify.py`), not in Express.
