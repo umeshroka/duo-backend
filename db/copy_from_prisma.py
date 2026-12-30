@@ -1,4 +1,4 @@
-"""One-off copy of today's Prisma tables into the new schema (P0-4, chunks 5 to 7).
+"""One-off copy of today's Prisma tables into the new schema (P0-4, chunks 5 to 8).
 
     python db/copy_from_prisma.py <old-database-url> <new-database-url>
 
@@ -25,6 +25,11 @@ Decisions applied (Decision log, 23 Dec 2026):
   every id column text so they fit, and page addresses keep working;
 - the live heightCm and widthCm values are really mm, so the script divides
   each by 10 into height_cm and width_cm, and the report checks those cm values.
+
+Decisions applied (Decision log, 28 Dec 2026):
+- sizes are per piece: a couplet (a work whose old description contains 对联)
+  is copied as 2 pieces, every other work as 1.
+
 AI Playground rows (AiArtwork) are not copied: the Playground is being removed.
 """
 
@@ -36,6 +41,7 @@ SELLER_NAME = "Kee Meng Cheng"
 CURRENCY = "SGD"  # every existing price is SGD (Decision log, 14 Dec 2026)
 MIN_CM, MAX_CM = 5, 1000  # sizes (in cm) outside this range are reported as implausible
 MM_PER_CM = 10  # the old "heightCm"/"widthCm" columns hold mm (Decision log, 23 Dec 2026)
+COUPLET = "对联"  # in an old description, marks a pair of scrolls (Decision log, 28 Dec 2026)
 
 # Each entry: (old table, new table, [(expression read from old, new column)]).
 # Expressions in single quotes are fixed values written to every row.
@@ -56,6 +62,8 @@ COPIES = [
         ('"mounting"::text', "mounting"),
         (f'"heightCm"::float8 / {MM_PER_CM}', "height_cm"),  # mm to cm
         (f'"widthCm"::float8 / {MM_PER_CM}', "width_cm"),
+        # A work with no description gives NULL here, which also falls to ELSE 1.
+        (f"CASE WHEN \"description\" LIKE '%{COUPLET}%' THEN 2 ELSE 1 END", "pieces"),
         ('"year"', "year"),
         ("COALESCE(\"additionalTags\", '{}')", "tags"), ('"isFeatured"', "is_featured"),
         ("'marketplace'", "source"), ("'display'", "usage_rights"),

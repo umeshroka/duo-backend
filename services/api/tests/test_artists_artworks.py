@@ -19,7 +19,7 @@ ARTIST_1 = {
 WORK_CC09 = {
     "id": "CC09", "title": "Work Nine", "description": "Short", "longDescription": "Long",
     "imageUrl": "https://img.example/CC09.jpg", "medium": "Paper", "category": "Calligraphy",
-    "mounting": "Scroll", "heightCm": 137.5, "widthCm": 34, "year": 1999, "price": 1200.5,
+    "mounting": "Scroll", "heightCm": 137.5, "widthCm": 34, "pieces": 2, "year": 1999, "price": 1200.5,
     "isFeatured": True, "createdAt": "2025-02-01T01:02:03.456Z", "artistId": "1",
     "additionalTags": ["poem", "gift"],
 }
@@ -61,9 +61,9 @@ def api(database, db):
     )
     db.execute(
         "INSERT INTO artworks (id, artist_id, title_en, title_zh, description, long_description,"
-        " medium, category, mounting, height_cm, width_cm, year, tags, is_featured, source,"
+        " medium, category, mounting, height_cm, width_cm, pieces, year, tags, is_featured, source,"
         " usage_rights, created_at) VALUES ('CC09', '1', 'Work Nine', '九', 'Short', 'Long',"
-        " 'Paper', 'Calligraphy', 'Scroll', 137.5, 34, 1999, '{poem,gift}', true, 'marketplace',"
+        " 'Paper', 'Calligraphy', 'Scroll', 137.5, 34, 2, 1999, '{poem,gift}', true, 'marketplace',"
         " 'display', '2025-02-01 01:02:03.456')"
     )
     add_image(db, "CC09", "https://img.example/CC09.jpg")
@@ -90,6 +90,12 @@ def test_artwork_list_has_only_the_artists_id_and_name(api):
     response = api.get("/artworks")
     assert response.status_code == 200
     assert response.json() == [{**WORK_CC09, "artist": {"id": "1", "name": "Artist One"}}]
+
+
+def test_work_with_no_pieces_given_is_one_piece(api, db):
+    add_work(db, "CC10")
+    db.commit()
+    assert api.get("/artworks/CC10").json()["pieces"] == 1
 
 
 def test_unknown_artwork_is_404(api):

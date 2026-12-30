@@ -23,7 +23,7 @@ ARTIST_COLUMNS = (
 ARTWORK_SELECT = """
     SELECT w.id, COALESCE(w.title_en, w.title_zh) AS title, w.description,
            w.long_description, w.medium, w.category, w.mounting, w.height_cm,
-           w.width_cm, w.year, w.is_featured, w.created_at, w.artist_id, w.tags,
+           w.width_cm, w.pieces, w.year, w.is_featured, w.created_at, w.artist_id, w.tags,
            (SELECT i.storage_path FROM public_artwork_images i
              WHERE i.artwork_id = w.id AND i.store = 'cloudinary'
              ORDER BY i.is_primary DESC, (i.kind = 'full') DESC, i.created_at, i.id
@@ -55,7 +55,11 @@ def artist_json(row: dict) -> dict:
 
 
 def artwork_json(row: dict) -> dict:
-    """An artwork's own fields, named as in Express (sizes are real cm now)."""
+    """An artwork's own fields, named as in Express, plus "pieces".
+
+    Sizes are real cm now, and are the size of one piece: a couplet is two
+    scrolls, so it has "pieces": 2.
+    """
     return {
         "id": row["id"],
         "title": row["title"],
@@ -67,6 +71,7 @@ def artwork_json(row: dict) -> dict:
         "mounting": row["mounting"],
         "heightCm": _number(row["height_cm"]),
         "widthCm": _number(row["width_cm"]),
+        "pieces": row["pieces"],
         "year": row["year"],
         "price": _number(row["price"]),
         "isFeatured": row["is_featured"],

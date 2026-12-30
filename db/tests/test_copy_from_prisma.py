@@ -197,6 +197,34 @@ def test_mm_sizes_become_cm(old_url, new_url):
                  (W1,)) == [(Decimal("136.00"), Decimal("34.55"))]
 
 
+# Chunk 8: couplets are copied as 2 pieces, everything else as 1.
+
+def test_couplets_become_two_pieces_and_the_rest_one(old_url, new_url):
+    with psycopg.connect(old_url) as conn:
+        for title, description in [
+            ("Work 0", "行书对联, ink on paper"),  # couplet
+            ("Work 1", "对联"),                    # couplet
+            ("Work 2", "A single scroll"),
+            ("Work 3", ""),
+        ]:
+            conn.execute('UPDATE "Artwork" SET "description" = %s WHERE "title" = %s',
+                         (description, title))
+    copy_all(old_url, new_url)
+    # Works 4 to 30 have no description at all.
+    assert fetch(new_url, "SELECT title_en FROM artworks WHERE pieces = 2 ORDER BY title_en") == [
+        ("Work 0",), ("Work 1",)]
+    assert fetch(new_url, "SELECT count(*) FROM artworks WHERE pieces = 1") == [(29,)]
+
+
+def test_a_couplets_size_is_not_changed_by_its_pieces(old_url, new_url):
+    with psycopg.connect(old_url) as conn:
+        conn.execute('UPDATE "Artwork" SET "description" = \'对联\', "heightCm" = 1360,'
+                     ' "widthCm" = 330 WHERE "id" = %s', (W1,))
+    copy_all(old_url, new_url)
+    assert fetch(new_url, "SELECT height_cm, width_cm, pieces FROM artworks WHERE id = %s",
+                 (W1,)) == [(136, 33, 2)]
+
+
 def test_priced_work_gets_one_sgd_listing_from_kee_meng_cheng(old_url, new_url):
     copy_all(old_url, new_url)
     rows = fetch(new_url, "SELECT l.artwork_id::text, l.asking_price, l.currency, l.status,"
